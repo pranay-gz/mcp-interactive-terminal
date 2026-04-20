@@ -1,6 +1,6 @@
 /**
  * Secret redaction — detects and redacts sensitive values in output.
- * Opt-in via MCP_TERMINAL_REDACT_SECRETS=true.
+ * On by default; opt-out via MCP_TERMINAL_REDACT_SECRETS=false.
  */
 
 interface SecretPattern {
@@ -25,11 +25,20 @@ const SECRET_PATTERNS: SecretPattern[] = [
   // Private keys
   { pattern: /-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g, label: "PRIVATE_KEY" },
 
+  // Slack tokens (before generic token pattern to avoid shadowing)
+  { pattern: /\b(xox[baprs]-[0-9A-Za-z-]{10,})\b/g, label: "SLACK_TOKEN" },
+
+  // JWTs (three base64url segments — before generic token pattern)
+  { pattern: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, label: "JWT" },
+
   // Generic tokens
   { pattern: /\b(token\s*[:=]\s*['"]?)([0-9a-zA-Z_\-]{20,})/gi, label: "TOKEN" },
 
   // Connection strings with passwords
   { pattern: /:\/\/[^:]+:([^@]{8,})@/g, label: "PASSWORD_IN_URL" },
+
+  // Generic password assignments
+  { pattern: /\bpassword\s*[:=]\s*['"]?(\S{8,})/gi, label: "PASSWORD" },
 ];
 
 /**

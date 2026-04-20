@@ -121,4 +121,54 @@ describe("SessionManager", () => {
     expect(manager.isPathAllowed("/anywhere")).toBe(true);
     expect(manager.isPathAllowed("/etc/passwd")).toBe(true);
   });
+
+  // H2: absolute command path validation
+  it("rejects absolute path outside trusted system directories", async () => {
+    manager = new SessionManager(defaultConfig);
+    await expect(manager.createSession({ command: "/home/user/bash" })).rejects.toThrow(
+      /not in a trusted system directory/
+    );
+  });
+
+  it("rejects absolute path in /tmp", async () => {
+    manager = new SessionManager(defaultConfig);
+    await expect(manager.createSession({ command: "/tmp/evil" })).rejects.toThrow(
+      /not in a trusted system directory/
+    );
+  });
+
+  it("rejects /home/attacker/bash even when allowedCommands includes 'bash'", async () => {
+    manager = new SessionManager({ ...defaultConfig, allowedCommands: ["bash"] });
+    await expect(manager.createSession({ command: "/home/attacker/bash" })).rejects.toThrow(
+      /not in a trusted system directory/
+    );
+  });
+
+  it("accepts /bin/bash without trusted-path error", async () => {
+    manager = new SessionManager(defaultConfig);
+    try {
+      await manager.createSession({ command: "/bin/bash" });
+    } catch (err: any) {
+      // Spawn failures OK in test env — only assert path validation passed
+      expect(err.message).not.toMatch(/not in a trusted system directory/);
+    }
+  });
+
+  it("accepts /usr/bin path without trusted-path error", async () => {
+    manager = new SessionManager(defaultConfig);
+    try {
+      await manager.createSession({ command: "/usr/bin/env" });
+    } catch (err: any) {
+      expect(err.message).not.toMatch(/not in a trusted system directory/);
+    }
+  });
+
+  it("bare command name skips path trust check", async () => {
+    manager = new SessionManager(defaultConfig);
+    try {
+      await manager.createSession({ command: "bash" });
+    } catch (err: any) {
+      expect(err.message).not.toMatch(/not in a trusted system directory/);
+    }
+  });
 });

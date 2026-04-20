@@ -5,8 +5,8 @@ import { audit } from "../utils/audit-logger.js";
 
 export const closeSessionSchema = z.object({
   session_id: z.string().describe("The session ID to close"),
-  signal: z.string().optional().default("SIGTERM")
-    .describe("Signal to send (e.g., SIGTERM, SIGKILL)"),
+  signal: z.enum(["SIGTERM", "SIGKILL", "SIGINT", "SIGHUP"]).optional().default("SIGTERM")
+    .describe("Signal to send"),
 });
 
 export type CloseSessionArgs = z.infer<typeof closeSessionSchema>;

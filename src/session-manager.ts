@@ -9,9 +9,23 @@ import { createTerminal, type TerminalOptions } from "./terminal.js";
 import type { Session, SessionInfo, ServerConfig } from "./types.js";
 import { audit } from "./utils/audit-logger.js";
 
+const TRUSTED_COMMAND_PREFIXES = [
+  "/bin/",
+  "/usr/bin/",
+  "/usr/local/bin/",
+  "/sbin/",
+  "/usr/sbin/",
+  "/usr/local/sbin/",
+  "/opt/homebrew/bin/",
+  "/opt/homebrew/sbin/",
+  "/snap/bin/",
+  "/nix/store/",
+];
+
 export class SessionManager {
   private sessions = new Map<string, Session>();
   private idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private hasWarnedNoAllowlist = false;
 
   constructor(private config: ServerConfig) {}
 
@@ -27,13 +41,22 @@ export class SessionManager {
       );
     }
 
+    // Warn once if no command allowlist is configured (C2)
+    if (this.config.allowedCommands.length === 0 && !this.hasWarnedNoAllowlist) {
+      this.hasWarnedNoAllowlist = true;
+      console.error(
+        "[security] WARNING: MCP_TERMINAL_ALLOWED_COMMANDS is not set — all commands are permitted. " +
+        "Set this variable to a comma-separated allowlist (e.g. bash,python3) to restrict access."
+      );
+    }
+
     // Validate command against allowlist/blocklist
     this.validateCommand(options.command);
 
     // Validate cwd against allowed paths
     this.validatePath(options.cwd);
 
-    const terminal = await createTerminal(options);
+    const terminal = await createTerminal({ ...options, passEnv: this.config.passEnv });
     const id = randomUUID().slice(0, 8);
     const session: Session = {
       id,
@@ -141,6 +164,18 @@ export class SessionManager {
 
   private validateCommand(command: string): void {
     const base = command.split("/").pop() ?? command;
+
+    // H2: Absolute paths must resolve to a trusted system directory
+    if (command.includes("/")) {
+      const resolved = resolvePath(command);
+      const trusted = TRUSTED_COMMAND_PREFIXES.some((prefix) => resolved.startsWith(prefix));
+      if (!trusted) {
+        throw new Error(
+          `Command path "${resolved}" is not in a trusted system directory. ` +
+          `Use a bare command name (e.g. "bash") or a path under /usr/bin.`
+        );
+      }
+    }
 
     if (this.config.allowedCommands.length > 0) {
       if (!this.config.allowedCommands.includes(base)) {

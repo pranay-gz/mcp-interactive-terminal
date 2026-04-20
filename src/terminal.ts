@@ -14,6 +14,7 @@ import type { TerminalWrapper } from "./types.js";
 import { detectPromptPattern, endsWithPrompt } from "./utils/output-detector.js";
 import { stripAnsi } from "./utils/sanitizer.js";
 import { wrapCommand, isSandboxActive } from "./sandbox.js";
+import { sanitizeEnvForChild } from "./utils/env-sanitizer.js";
 
 const OUTPUT_SETTLE_MS = 300;
 
@@ -24,6 +25,8 @@ export interface TerminalOptions {
   env?: Record<string, string>;
   cols?: number;
   rows?: number;
+  /** Env var keys/prefix-globs to pass through despite the credential denylist. */
+  passEnv?: string[];
 }
 
 /**
@@ -55,7 +58,7 @@ async function createPtyTerminal(options: TerminalOptions): Promise<TerminalWrap
     cols,
     rows,
     cwd: options.cwd ?? process.cwd(),
-    env: { ...process.env, ...options.env } as Record<string, string>,
+    env: sanitizeEnvForChild(process.env, options.env, options.passEnv),
   });
 
   let isAlive = true;
@@ -172,14 +175,17 @@ function pipeInteractiveArgs(command: string, args: string[]): string[] {
  */
 export async function createPipeTerminal(options: TerminalOptions): Promise<TerminalWrapper> {
   const args = pipeInteractiveArgs(options.command, options.args ?? []);
-  const envVars = {
-    ...process.env,
-    TERM: "dumb",
-    PYTHONUNBUFFERED: "1",
-    PYTHONDONTWRITEBYTECODE: "1",
-    NODE_NO_READLINE: "1",
-    ...options.env,
-  };
+  const envVars = sanitizeEnvForChild(
+    process.env,
+    {
+      TERM: "dumb",
+      PYTHONUNBUFFERED: "1",
+      PYTHONDONTWRITEBYTECODE: "1",
+      NODE_NO_READLINE: "1",
+      ...options.env,
+    },
+    options.passEnv,
+  );
 
   // If sandbox is active, wrap the command
   let proc: ChildProcess;
@@ -192,7 +198,6 @@ export async function createPipeTerminal(options: TerminalOptions): Promise<Term
         env: envVars,
         stdio: ["pipe", "pipe", "pipe"],
         shell: true,
-        detached: true,
       });
     } catch (err) {
       throw new Error(`Failed to spawn sandboxed "${options.command}": ${err}`);
@@ -203,7 +208,6 @@ export async function createPipeTerminal(options: TerminalOptions): Promise<Term
         cwd: options.cwd ?? process.cwd(),
         env: envVars,
         stdio: ["pipe", "pipe", "pipe"],
-        detached: true,
       });
     } catch (err) {
       throw new Error(`Failed to spawn "${options.command}": ${err}`);

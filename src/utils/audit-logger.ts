@@ -6,7 +6,7 @@
  *   {"ts":"2026-02-15T...","event":"command","session":"abc123","detail":{...}}
  */
 
-import { appendFileSync } from "node:fs";
+import { appendFileSync, openSync, closeSync, existsSync } from "node:fs";
 
 export type AuditEvent =
   | "server_start"
@@ -35,9 +35,19 @@ let auditFilePath: string | null = null;
 
 /**
  * Configure the audit logger. Call once at startup.
+ * If a file path is given and the file does not yet exist, it is created
+ * with permissions 0o600 (owner read/write only) so the log is not world-readable.
  */
 export function configureAudit(filePath?: string): void {
   auditFilePath = filePath ?? null;
+  if (auditFilePath && !existsSync(auditFilePath)) {
+    try {
+      const fd = openSync(auditFilePath, "a", 0o600);
+      closeSync(fd);
+    } catch {
+      // Non-fatal — file creation failure will surface on first write attempt
+    }
+  }
 }
 
 /**

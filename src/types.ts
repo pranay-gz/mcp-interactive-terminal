@@ -17,6 +17,10 @@ export interface ServerConfig {
   sandbox: boolean;
   sandboxAllowWrite: string[];
   sandboxAllowNetwork: string[];
+  /** Wrap terminal output with an untrusted-content marker to mitigate prompt injection. */
+  outputFraming: boolean;
+  /** Env var key names / prefix globs (e.g. "MY_TOKEN", "CUSTOM_*") to pass through to child processes despite matching the credential denylist. */
+  passEnv: string[];
 }
 
 export function loadConfig(): ServerConfig {
@@ -33,7 +37,7 @@ export function loadConfig(): ServerConfig {
     blockedCommands: envList("MCP_TERMINAL_BLOCKED_COMMANDS"),
     allowedCommands: envList("MCP_TERMINAL_ALLOWED_COMMANDS"),
     allowedPaths: envList("MCP_TERMINAL_ALLOWED_PATHS"),
-    redactSecrets: process.env.MCP_TERMINAL_REDACT_SECRETS === "true",
+    redactSecrets: process.env.MCP_TERMINAL_REDACT_SECRETS !== "false",
     logInputs: process.env.MCP_TERMINAL_LOG_INPUTS === "true",
     idleTimeout: parseInt(process.env.MCP_TERMINAL_IDLE_TIMEOUT || "1800000", 10),
     dangerDetection: process.env.MCP_TERMINAL_DANGER_DETECTION !== "false",
@@ -41,6 +45,8 @@ export function loadConfig(): ServerConfig {
     sandbox: process.env.MCP_TERMINAL_SANDBOX === "true",
     sandboxAllowWrite: envList("MCP_TERMINAL_SANDBOX_ALLOW_WRITE", ["/tmp"]),
     sandboxAllowNetwork: envList("MCP_TERMINAL_SANDBOX_ALLOW_NETWORK", ["*"]),
+    outputFraming: process.env.MCP_TERMINAL_OUTPUT_FRAMING === "true",
+    passEnv: envList("MCP_TERMINAL_PASS_ENV"),
   };
 }
 

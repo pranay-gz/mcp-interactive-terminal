@@ -4,11 +4,11 @@ import type { ServerConfig, CreateSessionOutput } from "../types.js";
 import { audit } from "../utils/audit-logger.js";
 
 export const createSessionSchema = z.object({
-  command: z.string().describe("The command to spawn (e.g., 'python3', 'bash', 'psql')"),
-  args: z.array(z.string()).optional().describe("Arguments to pass to the command"),
-  name: z.string().optional().describe("Human-readable session name"),
-  cwd: z.string().optional().describe("Working directory for the session"),
-  env: z.record(z.string()).optional().describe("Additional environment variables"),
+  command: z.string().max(256).describe("The command to spawn (e.g., 'python3', 'bash', 'psql')"),
+  args: z.array(z.string().max(4096)).max(100).optional().describe("Arguments to pass to the command"),
+  name: z.string().max(256).optional().describe("Human-readable session name"),
+  cwd: z.string().max(4096).optional().describe("Working directory for the session"),
+  env: z.record(z.string().max(32768)).optional().describe("Additional environment variables"),
   cols: z.number().min(40).max(300).optional().default(120).describe("Terminal width in columns"),
   rows: z.number().min(10).max(100).optional().default(40).describe("Terminal height in rows"),
 });
